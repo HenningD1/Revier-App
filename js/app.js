@@ -18,6 +18,7 @@ import { buildDial } from './compass.js';
 import { einrSvg, animalSvg } from './icons.js';
 import { tileUrl, tileInLand, geomBounds, buffer } from './tiles.js';
 import * as offline from './offline.js';
+import { openGuide, guideSeen } from './guide.js';
 import { OneDrive, syncOnce, redirectUri, AuthError, FILE_NAME } from './sync.js';
 import {
   $, esc, toast, openForm, confirmDialog, sheet, deliverFile, fmtDateTime, toLocalInput, options, measureIosGap
@@ -98,6 +99,7 @@ async function init() {
   pos = new Positioning({ onPosition, onError: e => toast(e.message, { ms: 6000 }), onHeading });
   dial = buildDial($('#compass-dial'));
   bindUi();
+  watchToolbars();
   renderAll();
   store.onChange(ch => {
     renderAll();
@@ -107,6 +109,8 @@ async function init() {
   registerServiceWorker();
   initSync();
   ensureDailyVersion();
+  // Beim allerersten Start (noch keine Daten) die Anleitung zeigen
+  if (!guideSeen() && !store.snapshot().length) setTimeout(() => { if (state.mode === 'normal') openGuide(); }, 700);
 }
 
 // ---------------------------------------------------------------------------
@@ -543,7 +547,30 @@ function setMode(mode) {
   $('#placebar').hidden = mode !== 'place';
   $('#crosshair').hidden = mode !== 'place';
   map.closePopup();
-  if (mode !== 'normal') sheet.close();
+  if (mode !== 'normal') {
+    // Liste schließen und die Leiste unten wieder auf „Karte“ stellen
+    if (state.tab !== 'map') openTab('map'); else sheet.close();
+  }
+  updateToolbarH();
+  map.invalidateSize();
+}
+
+// Höhe der Werkzeugleiste (Zeichnen/Platzieren) als CSS-Variable: Die Karte endet dann darüber,
+// Knöpfe und Fadenkreuz rücken mit. Die Leiste ändert ihre Höhe mit dem Hinweistext und beim Drehen.
+let toolbarH = 0;
+function updateToolbarH() {
+  const bar = state.mode === 'draw' ? $('#drawbar') : state.mode === 'place' ? $('#placebar') : null;
+  const h = bar ? bar.offsetHeight : 0;
+  if (!h || h === toolbarH) return false;
+  toolbarH = h;
+  document.body.style.setProperty('--toolbar-h', h + 'px');
+  return true;
+}
+function watchToolbars() {
+  if (typeof ResizeObserver === 'undefined') return;
+  const ro = new ResizeObserver(() => { if (updateToolbarH()) map.invalidateSize(); });
+  ro.observe($('#drawbar'));
+  ro.observe($('#placebar'));
 }
 
 function startDraw(revierId = null) {
@@ -735,6 +762,7 @@ function updateStatus() {
 
 function filteredEreignisse() {
   const f = state.filter;
+  if (f.revierId && !store.get(f.revierId)) f.revierId = '';   // Revier inzwischen gelöscht
   const range = f.jj !== 'alle' ? jagdjahrRange(f.jj) : null;
   return store.all('ereignis').filter(e =>
     (!range || (e.zeit >= range.from && e.zeit < range.to)) &&
@@ -820,6 +848,7 @@ function ereignisseTab() {
 function mehrTab() {
   const n = k => store.all(k).length;
   return `
+    <div class="sheet-actions"><button class="btn" data-act="guide">▶ Anleitung (Animation)</button></div>
     ${fileSyncSection()}
     <h3>Sichern & Austauschen</h3>
     <p class="hint">${n('revier')} Reviere · ${n('einrichtung')} Einrichtungen · ${n('ereignis')} Ereignisse</p>
@@ -847,7 +876,7 @@ function mehrTab() {
     <h3>Info</h3>
     <p class="hint">Revier-App <span>${APP_VERSION}</span> · nur für den Eigengebrauch.<br>
       Kartengrundlagen: © GeoBasis-DE / BKG (CC BY 4.0), © OpenStreetMap-Mitwirkende (ODbL), OpenTopoMap (CC-BY-SA), Geobasis NRW (dl-de/zero-2-0).<br>
-      Tipp: Langes Drücken auf die Karte öffnet ein Schnellmenü.</p>
+      Tipp: Langes Drücken auf die Karte öffnet ein Schnellmenü. <a href="#" data-act="guide">Anleitung öffnen</a></p>
     <p class="hint">Anzeige: Fenster ${screenInfo ? screenInfo.innerH : '?'} px, Bildschirm ${screenInfo ? screenInfo.screenH : '?'} px, Statusleiste ${screenInfo ? screenInfo.safeTop : '?'} px, iOS-Ausgleich ${screenInfo ? screenInfo.gap : 0} px${screenInfo && screenInfo.standalone ? ' (Home-Bildschirm-App)' : ''}</p>`;
 }
 
@@ -1506,6 +1535,7 @@ async function handleAction(act, d) {
       break;
 
     // Sonstiges
+    case 'guide': openGuide(); break;
     case 'route': window.open(`https://maps.apple.com/?daddr=${at.lat},${at.lng}&dirflg=d`, '_blank'); break;
     case 'export-geojson': exportFile('geojson'); break;
     case 'export-kml': exportFile('kml'); break;

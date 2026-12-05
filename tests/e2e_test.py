@@ -44,6 +44,7 @@ def main():
         browser = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         ctx = browser.new_context(service_workers='block', geolocation={'latitude': 51.605, 'longitude': 8.305, 'accuracy': 8},
                                   permissions=['geolocation'], viewport={'width': 390, 'height': 844}, accept_downloads=True)
+        ctx.add_init_script("localStorage.setItem('jagd.guide.seen', '1')")   # Anleitung nicht automatisch öffnen
         page = ctx.new_page()
         page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
         page.on('console', lambda m: errors.append('console: ' + m.text) if m.type == 'error' else None)
@@ -377,6 +378,12 @@ def main():
         p3.route('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=MOCK))
         p3.route('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', lambda r: r.fulfill(status=200, content_type='text/css', body=''))
         p3.goto(f'http://127.0.0.1:{PORT}/index.html'); p3.wait_for_function('window.__map !== undefined')
+        # Neues Gerät ohne Daten: Anleitung öffnet sich von selbst, einmalig
+        p3.wait_for_selector('#guide[open]', timeout=5000)
+        assert p3.inner_text('#guide .g-count') == '1 / 7'
+        p3.click('#guide [data-g=close]')
+        p3.wait_for_selector('#guide', state='hidden')
+        assert p3.evaluate("localStorage.getItem('jagd.guide.seen')") == '1'
         p3.click('#tabs [data-tab=reviere]')
         with p3.expect_file_chooser() as fc:
             p3.click('#sheet-body [data-act=import]')
@@ -387,6 +394,30 @@ def main():
         p3.wait_for_function("document.querySelector('#sheet-body').textContent.includes('Eigenjagd Test')", timeout=5000)
         ctx3.close()
         step('Mitpächter hat das geteilte Revier eingelesen')
+        page.click('#sheet-close')
+
+        # --- Animierte Anleitung (über „Mehr“) ---
+        page.click('#tabs [data-tab=mehr]')
+        page.click('#sheet-body [data-act=guide]')
+        page.wait_for_selector('#guide[open]')
+        titles = []
+        for i in range(7):
+            assert page.inner_text('#guide .g-count') == f'{i + 1} / 7'
+            assert page.locator('#guide .g-stage > svg').count() == 1 and page.locator('#guide .g-text li').count() >= 3
+            n = page.evaluate("document.getAnimations().length")
+            assert n > 5, f'Kapitel {i + 1}: nur {n} Animationen'
+            titles.append(page.inner_text('#guide .g-title'))
+            page.click('#guide [data-g=next]')
+        page.wait_for_selector('#guide', state='hidden')     # „Fertig“ im letzten Kapitel schließt
+        page.click('#sheet-body [data-act=guide]')
+        page.keyboard.press('ArrowRight'); page.keyboard.press('ArrowRight')
+        assert page.inner_text('#guide .g-count') == '3 / 7'
+        page.click('#guide .g-dot[data-i="6"]')
+        assert 'Abgleich' in page.inner_text('#guide .g-title')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('#guide', state='hidden')
+        page.wait_for_function("!document.querySelector('#guide .g-stage svg')", timeout=2000)   # Animationen laufen nicht weiter
+        step('Anleitung: 7 animierte Kapitel (' + ', '.join(titles) + ')')
         page.click('#sheet-close')
 
         # --- Desktop-Layout ---

@@ -3,7 +3,7 @@
 
 import { LAND_BOUNDS } from './laender.js';
 
-export const APP_VERSION = '0.9.1';
+export const APP_VERSION = '0.10.0';
 
 // OneDrive: Anwendungs-ID (Client-ID) der eigenen App-Registrierung. Leer = in der App unter
 // „Mehr → OneDrive-Abgleich → Einrichtung“ eintragen (wird dann pro Gerät gespeichert).

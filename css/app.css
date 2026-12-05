@@ -26,6 +26,11 @@ body {
 .leaflet-top { top: var(--safe-top); }
 .leaflet-control-layers-expanded { max-height: 70vh; overflow: auto; font-size: 15px; }
 .leaflet-control-layers label { padding: 4px 0; }
+/* Auswahlknöpfe der Ebenen-Liste nicht von der allgemeinen Eingabefeld-Regel (width: 100%) erfassen */
+.leaflet-control-layers input { width: auto; padding: 0; margin: 0 8px 0 0; vertical-align: middle; }
+/* Deckkraft-Regler und Statuszeile nicht über der aufgeklappten Ebenen-Liste zeigen */
+body:has(.leaflet-control-layers-expanded) #hybrid-ctl,
+body:has(.leaflet-control-layers-expanded) #statusbar { display: none; }
 .leaflet-control-attribution { font-size: 10px; max-width: 70vw; }
 
 /* ---------- Knöpfe ---------- */
@@ -90,7 +95,6 @@ body {
 #compass-dial .dir.n { fill: #ff5a4a; }
 #compass-dial .index { fill: #d9822b; stroke: #fff; stroke-width: 1.5; }
 #compass-dial .read { fill: #fff; font: 800 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-body.mode-draw #compass-dial, body.mode-place #compass-dial { bottom: calc(150px + var(--tabs-pad)); }
 
 /* ---------- Fadenkreuz & Werkzeugleisten ---------- */
 #crosshair {
@@ -116,7 +120,9 @@ body.mode-draw #compass-dial, body.mode-place #compass-dial { bottom: calc(150px
 
 body.mode-draw #tabs, body.mode-place #tabs,
 body.mode-draw #btn-add, body.mode-place #btn-add { display: none; }
-body.mode-draw #fabs, body.mode-place #fabs { bottom: calc(150px + var(--tabs-pad)); }
+/* Beim Zeichnen/Platzieren endet die Karte über der Werkzeugleiste (Höhe misst js/app.js);
+   Knöpfe, Fadenkreuz, Kompass und Hinweise rücken dadurch automatisch mit nach oben. */
+body.mode-draw, body.mode-place { --bottom: var(--toolbar-h, 150px); }
 .drawing { cursor: crosshair; }
 
 /* ---------- Untere Navigation ---------- */
@@ -162,7 +168,7 @@ body.mode-draw #fabs, body.mode-place #fabs { bottom: calc(150px + var(--tabs-pa
   cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.08);
 }
 .card-main { flex: 1; min-width: 0; }
-.card-main b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-main b { display: block; overflow-wrap: anywhere; }
 .card-main small { color: var(--muted); }
 .swatch { display: inline-block; width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,.25); flex: none; vertical-align: -2px; margin-right: 6px; }
 .swatch.round { border-radius: 50%; }
@@ -335,3 +341,39 @@ html.ios-gap { --tabs-pad: 2px; background: var(--green); }
   table.strecke { font-size: 16px; }
 }
 details.howto summary { cursor: pointer; color: var(--green-2); font-weight: 600; padding: 4px 0; }
+
+/* ---------- Animierte Anleitung (js/guide.js) ---------- */
+dialog#guide {
+  width: min(920px, 96vw); height: min(660px, 94vh); max-height: none; padding: 0; overflow: hidden;
+}
+.g-wrap { display: flex; flex-direction: column; height: 100%; }
+.g-wrap header { display: flex; align-items: center; gap: 10px; padding: 12px 14px 6px; }
+.g-wrap header h2 { flex: 1; margin: 0; font-size: 19px; }
+.g-count { font-size: 13px; color: var(--muted); background: #e4e7e1; border-radius: 10px; padding: 2px 8px; }
+.g-main { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 4px 16px; }
+.g-stage { flex: 0 0 auto; height: 100%; aspect-ratio: 216 / 396; cursor: pointer; }
+.g-svg { display: block; width: 100%; height: 100%; }
+.g-text { flex: 1; min-width: 0; overflow-y: auto; font-size: 16px; line-height: 1.45; }
+.g-text ol { margin: 6px 0; padding-left: 1.4em; }
+.g-text li { margin-bottom: 10px; }
+.g-text li::marker { color: var(--accent); font-weight: 700; }
+.g-wrap footer { display: flex; align-items: center; gap: 10px; padding: 10px 14px calc(12px + var(--safe-bottom)); border-top: 1px solid #e2e2dc; }
+.g-wrap footer .btn { min-width: 92px; }
+.g-wrap footer .btn:disabled { opacity: .4; }
+.g-dots { flex: 1; display: flex; justify-content: center; gap: 7px; }
+.g-dot { width: 9px; height: 9px; border-radius: 50%; border: none; padding: 0; background: #c9cec8; cursor: pointer; }
+.g-dot.on { background: var(--accent); transform: scale(1.25); }
+.g-c { transform-box: fill-box; transform-origin: center; }
+.g-l { transform-box: fill-box; transform-origin: left center; }
+@media (max-width: 700px) {
+  dialog#guide { width: 100vw; height: 100%; max-width: 100vw; max-height: 100%; border-radius: 0; margin: 0; }
+  .g-wrap header { padding-top: calc(10px + var(--safe-top)); }
+  .g-main { flex-direction: column; gap: 8px; padding: 0 14px; }
+  .g-stage { height: auto; flex: 1 1 52%; min-height: 0; aspect-ratio: auto; }
+  .g-text { flex: 1 1 48%; font-size: 16px; }
+  .g-text li { margin-bottom: 7px; }
+}
+/* Bewegung reduzieren: jede Szene steht still im Endzustand */
+@media (prefers-reduced-motion: reduce) {
+  .g-svg * { animation-delay: var(--freeze) !important; animation-play-state: paused !important; }
+}

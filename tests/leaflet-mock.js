@@ -88,6 +88,7 @@
     setView(ll, z) { this._center = latLng(ll); if (z !== undefined) this._zoom = z; this.fire('moveend'); return this; }
     panTo(ll) { return this.setView(ll); }
     fitBounds() { this.fire('moveend'); return this; }
+    invalidateSize() { return this; }
     closePopup() { if (this._popup && this._popup._el) this._popup._el.remove(); this._popup = null; return this; }
   }
   const ctl = () => ({ addTo() { return this; } });

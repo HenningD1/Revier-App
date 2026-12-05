@@ -19,6 +19,9 @@ Adresse: **https://henningd1.github.io/Revier-App/**
 | Offline (Stufe 3) | Offline-Pakete je Revier, Kartenausschnitt oder als NRW-Übersicht; dazu Zwischenspeicher für angesehene Kacheln |
 | Austausch | Backup als GeoJSON, Export KML/GPX, Import GeoJSON/KML/GPX (abgelaufene GPX-Tracks werden zu Revieren) |
 
+**Anleitung:** Mehr → **▶ Anleitung (Animation)** zeigt in 7 kurzen, animierten Kapiteln die wichtigsten Abläufe
+(Überblick, Revier zeichnen, Einrichtung, Ereignis, GPS & Kompass, Karten & Offline, Abgleich). Beim allerersten Start ohne Daten öffnet sie sich von selbst.
+
 **Bedienung:** Langes Drücken auf die Karte (PC: Rechtsklick) öffnet ein Schnellmenü an dieser Stelle.
 GPS-Knopf: 1× an und folgen → 2× wieder zentrieren → 3× aus. Antippen der Statuszeile zeigt Koordinaten und Genauigkeit.
 

@@ -5,6 +5,8 @@
 // Deshalb berechnet diese eine Funktion tileUrl() die URLs für beide Seiten.
 // Keine Browser-APIs -> in Node testbar.
 
+import { MASK_ZOOM, LAND_MASKS } from './laender.js';
+
 const R = 6378137;
 const HALF = Math.PI * R;                      // halbe Weltbreite in Metern (20037508,34 m)
 
@@ -65,18 +67,65 @@ export function geomBounds(g) {
   return [[s, w], [n, e]];
 }
 
+// ---- Liegt eine Kachel in einem Bundesland? (Raster aus js/laender.js) ----
+const maskCache = {};
+const key = (x, y) => x * 65536 + y;
+function landLevels(land) {
+  if (maskCache[land]) return maskCache[land];
+  const top = new Set();
+  for (const row of LAND_MASKS[land].split(';')) {
+    const [y, runs] = row.split(':');
+    for (const r of runs.split(',')) {
+      const [a, b = a] = r.split('-').map(Number);
+      for (let x = a; x <= b; x++) top.add(key(x, +y));
+    }
+  }
+  const levels = [];
+  levels[MASK_ZOOM] = top;
+  for (let z = MASK_ZOOM - 1; z >= 0; z--) {   // gröbere Stufen: Elternkachel belegt, wenn ein Kind belegt ist
+    const s = new Set();
+    for (const k of levels[z + 1]) s.add(key(Math.floor(k / 65536) >> 1, (k % 65536) >> 1));
+    levels[z] = s;
+  }
+  return (maskCache[land] = levels);
+}
+
+/** true, wenn die Kachel (z, x, y) mit Kachelgröße ts das Land berührt (ohne land: immer true) */
+export function tileInLand(land, z, x, y, ts = 256) {
+  if (!land || !LAND_MASKS[land]) return true;
+  const zz = z - Math.log2(ts / 256);           // 512er-Kachel bei z = 256er-Kachel bei z-1
+  const lv = landLevels(land);
+  if (zz <= MASK_ZOOM) return lv[Math.max(0, zz)].has(key(x, y));
+  const sh = zz - MASK_ZOOM;
+  return lv[MASK_ZOOM].has(key(x >> sh, y >> sh));
+}
+
 /** URL einer Kachel für eine Kartenquelle aus config.js */
 export function tileUrl(cfg, z, x, y) {
   if (cfg.type === 'wms') {
     const ts = cfg.tileSize || 512;
     const b = bbox3857(z, x, y, ts).map(v => v.toFixed(2)).join(',');
-    return `${cfg.url}?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${encodeURIComponent(cfg.layers)}&STYLES=` +
+    const v = cfg.version || '1.3.0';
+    const sep = cfg.url.includes('?') ? '&' : '?';   // manche Dienste (Mapbender) haben schon Parameter
+    return `${cfg.url}${sep}SERVICE=WMS&REQUEST=GetMap&VERSION=${v}&LAYERS=${encodeURIComponent(cfg.layers)}&STYLES=` +
       `&FORMAT=${encodeURIComponent(cfg.format)}&TRANSPARENT=${cfg.transparent ? 'TRUE' : 'FALSE'}` +
-      `&CRS=EPSG:3857&WIDTH=${ts}&HEIGHT=${ts}&BBOX=${b}`;
+      `&${v === '1.3.0' ? 'CRS' : 'SRS'}=EPSG:3857&WIDTH=${ts}&HEIGHT=${ts}&BBOX=${b}`;
   }
   const subs = cfg.subdomains || 'abc';
   const s = subs[Math.abs(x + y) % subs.length];   // gleiche Auswahl wie Leaflet
   return cfg.url.replace('{s}', s).replace('{z}', z).replace('{x}', x).replace('{y}', y);
+}
+
+function countLand(land, area, z, ts) {
+  const r = tileRange(area, z, ts);
+  let n = 0;
+  for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) if (tileInLand(land, z, x, y, ts)) n++;
+  return n;
+}
+
+/** Gruppen-Ebenen (z. B. Luftbild Deutschland) durch ihre Teil-Dienste ersetzen */
+export function expandGroups(layers) {
+  return layers.flatMap(l => l.cfg.type === 'group' ? l.cfg.parts.map(cfg => ({ ...l, cfg })) : [l]);
 }
 
 /**
@@ -87,11 +136,14 @@ export function tileUrl(cfg, z, x, y) {
  */
 export function planPackage(bounds, layers) {
   const parts = [];
-  for (const { cfg, minZoom, maxZoom } of layers) {
+  for (const { cfg, minZoom, maxZoom } of expandGroups(layers)) {
     const area = cfg.bounds ? intersect(bounds, cfg.bounds) : bounds;
     if (!area) continue;
     const ts = cfg.type === 'wms' ? (cfg.tileSize || 512) : 256;
-    for (let z = minZoom; z <= maxZoom; z++) parts.push({ cfg, z, ts, area, n: countTiles(area, z, ts) });
+    for (let z = minZoom; z <= maxZoom; z++) {
+      const n = cfg.land ? countLand(cfg.land, area, z, ts) : countTiles(area, z, ts);
+      if (n) parts.push({ cfg, z, ts, area, n });
+    }
   }
   const perLayer = {};
   for (const p of parts) perLayer[p.cfg.id] = (perLayer[p.cfg.id] || 0) + p.n;
@@ -101,7 +153,9 @@ export function planPackage(bounds, layers) {
     *urls() {
       for (const p of parts) {
         const r = tileRange(p.area, p.z, p.ts);
-        for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) yield tileUrl(p.cfg, p.z, x, y);
+        for (let x = r.x0; x <= r.x1; x++) for (let y = r.y0; y <= r.y1; y++) {
+          if (!p.cfg.land || tileInLand(p.cfg.land, p.z, x, y, p.ts)) yield tileUrl(p.cfg, p.z, x, y);
+        }
       }
     }
   };

@@ -6,7 +6,7 @@
 // Paket-Kacheln automatisch, auch ohne Netz.
 // Je Paket ein eigener Cache: Löschen eines Pakets = einen Cache löschen.
 
-import { planPackage } from './tiles.js';
+import { planPackage, expandGroups } from './tiles.js';
 import { uuid } from './store.js';
 
 const KEY = 'jagd.offlinePackages';
@@ -21,6 +21,7 @@ function savePackages(list) {
 
 /** Grobe Größenschätzung je Kachel (Erfahrungswerte) in Byte */
 export function estimateBytes(cfg) {
+  if (cfg.estBytes) return cfg.estBytes;
   if (cfg.id === 'dop_nrw') return 70000;     // JPEG 512 px Luftbild
   if (cfg.type === 'wms') return 9000;        // PNG 512 px, meist transparent (Flurstücke)
   return 18000;                                // PNG 256 px Topokarte
@@ -29,7 +30,7 @@ export function estimateBytes(cfg) {
 export function estimate(bounds, layers) {
   const plan = planPackage(bounds, layers);
   let bytes = 0;
-  for (const l of layers) bytes += (plan.perLayer[l.cfg.id] || 0) * estimateBytes(l.cfg);
+  for (const l of expandGroups(layers)) bytes += (plan.perLayer[l.cfg.id] || 0) * estimateBytes(l.cfg);
   return { tiles: plan.total, bytes, perLayer: plan.perLayer, plan };
 }
 

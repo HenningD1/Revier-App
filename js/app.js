@@ -16,7 +16,7 @@ import { PolygonEditor } from './draw.js';
 import { Positioning } from './gps.js';
 import { buildDial } from './compass.js';
 import { einrSvg, animalSvg } from './icons.js';
-import { tileUrl, geomBounds, buffer } from './tiles.js';
+import { tileUrl, tileInLand, geomBounds, buffer } from './tiles.js';
 import * as offline from './offline.js';
 import { OneDrive, syncOnce, redirectUri, AuthError, FILE_NAME } from './sync.js';
 import {
@@ -118,9 +118,16 @@ async function init() {
 let UrlTileLayer = null;
 
 function makeLayer(cfg) {
+  if (cfg.type === 'group') return makeGroup(cfg);
   if (!UrlTileLayer) {
     UrlTileLayer = L.TileLayer.extend({
-      getTileUrl(coords) { return tileUrl(this.options.cfg, coords.z, coords.x, coords.y); }
+      getTileUrl(coords) { return tileUrl(this.options.cfg, coords.z, coords.x, coords.y); },
+      // Länder-Luftbilder: Kacheln außerhalb des Landes gar nicht erst anfragen
+      _isValidTile(coords) {
+        const c = this.options.cfg;
+        if (c.land && !tileInLand(c.land, coords.z, coords.x, coords.y, this.options.tileSize)) return false;
+        return L.TileLayer.prototype._isValidTile.call(this, coords);
+      }
     });
   }
   const opts = {
@@ -135,6 +142,35 @@ function makeLayer(cfg) {
   const layer = new UrlTileLayer(cfg.url, opts);
   layer.cfgId = cfg.id;
   return layer;
+}
+
+// Gruppe aus mehreren Diensten (Luftbild Deutschland): je Land eine Kachel-Ebene, begrenzt auf dessen
+// Rechteck – Leaflet fragt dann nur die Länder ab, die im Bild sind. Der Quellenvermerk wird beim
+// Verschieben passend gesetzt, damit unten nur die Länder stehen, die man gerade sieht.
+function makeGroup(cfg) {
+  const parts = cfg.parts.map(p => {
+    const l = makeLayer({ ...p, attribution: undefined });
+    l.partCfg = p;
+    return l;
+  });
+  const group = L.layerGroup(parts);
+  group.cfgId = cfg.id;
+  let shown = [];
+  const updAttr = () => {
+    const ctl = group._map && group._map.attributionControl;
+    if (!ctl) return;
+    const view = group._map.getBounds();
+    const now = parts.filter(l => view.intersects(L.latLngBounds(l.partCfg.bounds))).map(l => l.partCfg.attribution);
+    shown.filter(a => !now.includes(a)).forEach(a => ctl.removeAttribution(a));
+    now.filter(a => !shown.includes(a)).forEach(a => ctl.addAttribution(a));
+    shown = now;
+  };
+  group.on('add', () => { group._map.on('moveend', updAttr); updAttr(); });
+  group.on('remove', e => {
+    if (map) { map.off('moveend', updAttr); shown.forEach(a => map.attributionControl.removeAttribution(a)); }
+    shown = [];
+  });
+  return group;
 }
 
 function initMap() {
@@ -869,7 +905,7 @@ function offlineForm(revierId = '') {
         <option value="nrw">Übersicht ganz NRW (Topokarte bis Zoom ${NRW_OVERVIEW.maxZoom})</option>
       </select></label>
       <fieldset class="checks" id="off-layers"><legend>Ebenen</legend>
-        ${OFFLINE_LAYERS.map(c => `<label class="chk"><input type="checkbox" name="L_${c.id}" checked> ${esc(c.name)} <small>Zoom ${c.offline.minZoom}–${c.offline.maxZoom}</small></label>`).join('')}
+        ${OFFLINE_LAYERS.map(c => `<label class="chk"><input type="checkbox" name="L_${c.id}"${c.offline.off ? '' : ' checked'}> ${esc(c.name)} <small>Zoom ${c.offline.minZoom}–${c.offline.maxZoom}</small></label>`).join('')}
       </fieldset>
       <p class="hint" id="off-est">…</p>
       <p class="hint">Tipp: im WLAN laden. Die Pakete bleiben auf diesem Gerät, bis du sie löschst.</p>`,
@@ -890,7 +926,7 @@ function offlineForm(revierId = '') {
       if (!sel.layers.length) throw new Error('Bitte mindestens eine Ebene wählen');
       const est = offline.estimate(sel.bounds, sel.layers);
       if (est.tiles > OFFLINE_MAX_TILES) throw new Error('Gebiet zu groß');
-      if (!est.tiles) throw new Error('Im gewählten Gebiet gibt es keine Kacheln dieser Ebenen (Luftbild/Flurstücke nur in NRW)');
+      if (!est.tiles) throw new Error('Im gewählten Gebiet gibt es keine Kacheln dieser Ebenen (Flurstücke nur in NRW)');
       setTimeout(() => runOfflineDownload(sel), 0);
     }
   });

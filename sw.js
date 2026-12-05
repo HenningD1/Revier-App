@@ -8,7 +8,7 @@
 //
 // Bei Änderungen am App-Code VERSION hochzählen, damit Browser das Update erkennen.
 
-const VERSION = '0.8.3';
+const VERSION = '0.9.0';
 const SHELL_CACHE = 'shell-' + VERSION;
 const CDN_CACHE = 'cdn-v1';
 const TILE_CACHE = 'tiles-v1';
@@ -17,7 +17,7 @@ const TILE_MAX = 6000;           // ca. 6000 Kacheln ≈ 100–300 MB je nach Ka
 const SHELL_FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/config.js', './js/store.js', './js/geo.js', './js/io.js',
-  './js/draw.js', './js/gps.js', './js/ui.js', './js/compass.js', './js/icons.js', './js/tiles.js', './js/offline.js', './js/sync.js',
+  './js/draw.js', './js/gps.js', './js/ui.js', './js/compass.js', './js/icons.js', './js/tiles.js', './js/laender.js', './js/offline.js', './js/sync.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
 const CDN_FILES = [
@@ -26,8 +26,12 @@ const CDN_FILES = [
 ];
 const TILE_HOSTS = [
   'sgx.geodatenzentrum.de', 'tile.openstreetmap.org', 'tile.opentopomap.org',
-  'a.tile.opentopomap.org', 'b.tile.opentopomap.org', 'c.tile.opentopomap.org', 'www.wms.nrw.de'
+  'a.tile.opentopomap.org', 'b.tile.opentopomap.org', 'c.tile.opentopomap.org', 'www.wms.nrw.de',
+  // Luftbild-Dienste der Länder (js/config.js → DOP_LAENDER)
+  'dienste.gdi-sh.de', 'geodienste.bremen.de', 'geodienste.hamburg.de', 'geodienste.sachsen.de', 'geoportal.saarland.de', 'geoservices.bayern.de', 'isk.geobasis-bb.de', 'opendata.lgln.niedersachsen.de', 'owsproxy.lgl-bw.de', 'www.gds-srv.hessen.de', 'www.geodaten-mv.de', 'www.geodatenportal.sachsen-anhalt.de', 'www.geoportal.rlp.de', 'www.geoproxy.geoportal-th.de'
 ];
+// Dienste ohne CORS-Freigabe merken, damit nicht jede Kachel zweimal angefragt wird
+const NO_CORS = new Set();
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -109,6 +113,9 @@ async function tile(req) {
   // in ALLEN Caches suchen: Offline-Pakete (pkg-…) und angesehene Kacheln (tiles-v1)
   const hit = await caches.match(req.url);
   if (hit) return hit;
+  if (NO_CORS.has(new URL(req.url).hostname)) {
+    try { return await fetch(req); } catch (_) { return Response.error(); }
+  }
   try {
     // Mit CORS anfragen: nur so ist die Antwort "lesbar" und wird nicht als
     // undurchsichtige (opaque) Antwort mit riesigem Platzverbrauch gespeichert.
@@ -120,6 +127,7 @@ async function tile(req) {
     return res;
   } catch (e) {
     // Server ohne CORS-Freigabe oder offline: normal laden (dann ohne Cache)
+    if (navigator.onLine) NO_CORS.add(new URL(req.url).hostname);
     try { return await fetch(req); } catch (_) { return Response.error(); }
   }
 }

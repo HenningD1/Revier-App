@@ -164,7 +164,7 @@ test('CSV: BOM, Semikolon, Anführungszeichen, Dezimalkomma', () => {
   assert.ok(row.includes(';2026/27;'));
 });
 
-import { lng2x, lat2y, bbox3857, tileUrl, planPackage, tileRange, geomBounds, buffer as bufferB } from '../js/tiles.js';
+import { lng2x, lat2y, bbox3857, tileUrl, tileInLand, planPackage, tileRange, geomBounds, buffer as bufferB } from '../js/tiles.js';
 
 const proj = (lat, lng) => [lng * Math.PI / 180 * 6378137, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 6378137];
 
@@ -197,6 +197,47 @@ test('Paketplan: Zählung = erzeugte URLs, Begrenzung auf NRW', () => {
   assert.equal(outside.total, 0);
   const r = tileRange(b, 16);
   assert.ok(r.x1 >= r.x0 && r.y1 >= r.y0);
+});
+
+import { DOP_LAENDER, BASE_LAYERS } from '../js/config.js';
+
+test('WMS-URL: vorhandene Parameter und Version 1.1.1 (SRS statt CRS)', () => {
+  const rp = DOP_LAENDER.find(c => c.id === 'dop_rp');
+  const u = tileUrl(rp, 15, 16900, 11000);
+  assert.ok(u.startsWith('https://www.geoportal.rlp.de/mapbender/php/wms.php?layer_id=61675&SERVICE=WMS&'), u);
+  assert.ok(u.includes('VERSION=1.1.1') && u.includes('&SRS=EPSG:3857') && !u.includes('CRS='), u);
+  const ni = tileUrl(DOP_LAENDER.find(c => c.id === 'dop_ni'), 15, 16900, 10800);
+  assert.ok(ni.includes('dop_wms?SERVICE') && ni.includes('&CRS=EPSG:3857') && ni.includes('TRANSPARENT=TRUE'), ni);
+});
+
+test('Luftbild Deutschland: Paket fragt nur die betroffenen Länder ab', () => {
+  const de = BASE_LAYERS.find(c => c.id === 'dop_de');
+  assert.equal(DOP_LAENDER.length, 15);
+  assert.equal(new Set(DOP_LAENDER.map(c => c.id)).size, 15);
+  // Lippstadt: nur NRW, obwohl die Rechtecke von Niedersachsen und Hessen hineinreichen
+  const lip = planPackage(bufferB(geomBounds({ type: 'Polygon', coordinates: [sq] }), 300), [{ cfg: de, minZoom: 13, maxZoom: 15 }]);
+  assert.deepEqual(Object.keys(lip.perLayer), ['dop_nw']);
+  // Dreiländereck NRW/Hessen/Rheinland-Pfalz südlich von Siegen: mehrere Länder
+  const sieg = planPackage([[50.70, 8.05], [50.78, 8.20]], [{ cfg: de, minZoom: 13, maxZoom: 13 }]);
+  assert.ok(['dop_he', 'dop_rp', 'dop_nw'].every(k => sieg.perLayer[k] > 0), JSON.stringify(sieg.perLayer));
+  assert.equal([...sieg.urls()].length, sieg.total);
+  // München: nur Bayern
+  const muc = planPackage([[48.13, 11.57], [48.14, 11.58]], [{ cfg: de, minZoom: 15, maxZoom: 15 }]);
+  assert.deepEqual(Object.keys(muc.perLayer), ['dop_by']);
+});
+
+test('Landesraster: jede Landeshauptstadt liegt in ihrem Land', () => {
+  const orte = { nw: [51.23, 6.78], ni: [52.37, 9.73], hb: [53.08, 8.80], hh: [53.55, 9.99], sh: [54.32, 10.13],
+    mv: [53.63, 11.41], bb: [52.52, 13.40], st: [52.13, 11.63], sn: [51.05, 13.74], th: [50.98, 11.03],
+    he: [50.08, 8.24], rp: [50.00, 8.27], sl: [49.23, 7.00], bw: [48.78, 9.18], by: [48.14, 11.58] };
+  for (const [land, [lat, lng]] of Object.entries(orte)) {
+    for (const z of [8, 13, 17]) {
+      assert.ok(tileInLand(land, z, lng2x(lng, z, 512), lat2y(lat, z, 512), 512), `${land} z${z}`);
+    }
+  }
+  // Gegenprobe: München liegt nicht in NRW, Düsseldorf nicht in Bayern
+  assert.equal(tileInLand('nw', 15, lng2x(11.58, 15, 512), lat2y(48.14, 15, 512), 512), false);
+  assert.equal(tileInLand('by', 15, lng2x(6.78, 15, 512), lat2y(51.23, 15, 512), 512), false);
 });
 
 console.log(`\n${n} Tests bestanden`);

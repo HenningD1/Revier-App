@@ -9,7 +9,7 @@ Adresse: **https://henningd1.github.io/Revier-App/**
 
 | Bereich | Funktionen |
 |---|---|
-| Karten | Topo Deutschland (basemap.de, BKG), OpenStreetMap, OpenTopoMap (Höhenlinien), Luftbild NRW (DOP 20 cm), Flurstücke NRW (ALKIS, ab Zoom 16) |
+| Karten | Topo Deutschland (basemap.de, BKG), OpenStreetMap, OpenTopoMap (Höhenlinien), Luftbild NRW (DOP), Luftbild Deutschland (Dienste aller 16 Länder), Flurstücke NRW (ALKIS, ab Zoom 16) |
 | Reviere | Grenze per Antippen zeichnen oder mit „GPS-Punkt“ ablaufen, Eckpunkte verschieben, einfügen und löschen, Fläche in ha |
 | Einrichtungen | Hochsitz, Kanzel, Drückjagdbock, Bodensitz, Kirrung, Salzlecke, Suhle, Fütterung, Wildacker, Wildkamera, Falle, Parkplatz – jeweils mit eigenem Symbol, optional mit Blickrichtung (auch per Kompass); Route dorthin |
 | Ereignisse | Sichtung, Abschuss, Fehlschuss/Nachsuche, Fallwild, Wildunfall, Wildschaden, Fährte. Mit Wildart (Tiersymbol), Anzahl, Geschlecht, Altersklasse, Gewicht, Zeit und Einrichtung |
@@ -155,12 +155,14 @@ Die Revierzuordnung eines Punktes wird jedes Mal berechnet (Punkt-in-Polygon), n
 - Kein GPS im Hintergrund (Web-Apps erhalten die Position nur, solange sie geöffnet sind).
 - Kompass zeigt magnetisch Nord (in NRW ca. 3° Abweichung); bei Fehlanzeige das iPhone in einer Acht bewegen.
 - Mehrteilige Reviere (MultiPolygon aus Importen) werden angezeigt, aber noch nicht in der Grenze bearbeitet.
-- Luftbild und Flurstücke derzeit nur NRW; andere Länder lassen sich in `js/config.js` ergänzen (eigene WMS-Dienste der Länder).
+- Flurstücke derzeit nur NRW.
+- **Luftbild Deutschland** setzt sich aus den Open-Data-Luftbilddiensten der Länder zusammen (`DOP_LAENDER` in `js/config.js`, Berlin steckt im Dienst von Brandenburg). Welche Länder eine Kachel berührt, steht als Raster (Zoom 12, ≈ 10 km) in `js/laender.js`; so wird je Kachel nur das passende Land abgefragt, an Grenzen zwei. Die Bilder kommen als PNG mit transparentem Rand, damit sich die Länder an den Grenzen nicht überdecken – das macht Offline-Pakete größer als bei „Luftbild NRW“ (JPEG). Mecklenburg-Vorpommern blendet einen Schriftzug ins Bild ein.
+- `js/laender.js` wird aus den Ländergrenzen von github.com/isellsoap/deutschlandGeoJSON (2_bundeslaender/2_hoch) erzeugt; nicht von Hand ändern.
 
 ## Lizenzen der Kartendaten
 
 basemap.de: © GeoBasis-DE / BKG, CC BY 4.0 · OpenStreetMap: © OpenStreetMap-Mitwirkende, ODbL · OpenTopoMap: CC-BY-SA ·
-Luftbild und Flurstücke NRW: Geobasis NRW, Datenlizenz Deutschland – Zero 2.0 · Tiersymbole: aus „Jagdsignale üben“.
+Luftbild und Flurstücke NRW: Geobasis NRW, Datenlizenz Deutschland – Zero 2.0 · Luftbilder der übrigen Länder: © GeoBasis-DE / jeweilige Landesvermessung (Quellenvermerk erscheint unten in der Karte) · Tiersymbole: aus „Jagdsignale üben“.
 
 ## Tests
 

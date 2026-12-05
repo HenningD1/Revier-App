@@ -136,8 +136,11 @@ function makeLayer(cfg) {
     maxZoom: 21,
     maxNativeZoom: cfg.maxNativeZoom || 19,
     minZoom: cfg.minZoom || 0,
-    tileSize: cfg.type === 'wms' ? (cfg.tileSize || 512) : 256   // 512er-Kacheln halbieren die WMS-Anfragen
+    tileSize: cfg.type === 'wms' ? (cfg.tileSize || 512) : 256,  // 512er-Kacheln halbieren die WMS-Anfragen
+    // Reihenfolge fest: Grundkarte unten, Overlays darüber – sonst landet eine später gewählte Grundkarte oben
+    zIndex: OVERLAY_LAYERS.includes(cfg) ? 10 : 1
   };
+  if (cfg.hybrid) opts.opacity = hybridOpacity();
   if (cfg.bounds) opts.bounds = L.latLngBounds(cfg.bounds);
   const layer = new UrlTileLayer(cfg.url, opts);
   layer.cfgId = cfg.id;
@@ -173,6 +176,21 @@ function makeGroup(cfg) {
   return group;
 }
 
+// Deckkraft der durchscheinenden Topokarte (Hybrid), pro Gerät gespeichert
+const hybridOpacity = () => (prefs.hybridOpacity >= 0.15 && prefs.hybridOpacity <= 1) ? prefs.hybridOpacity : 0.55;
+function showHybridCtl(layer, on) {
+  const box = $('#hybrid-ctl');
+  box.hidden = !on;
+  if (!on) return;
+  const inp = box.querySelector('input');
+  inp.value = Math.round(hybridOpacity() * 100);
+  inp.oninput = () => {
+    prefs.hybridOpacity = inp.value / 100;
+    layer.setOpacity(prefs.hybridOpacity);
+    savePrefs();
+  };
+}
+
 function initMap() {
   const v = prefs.view || DEFAULT_VIEW;
   map = L.map('map', { zoomControl: false, center: [v.lat, v.lng], zoom: v.zoom, maxZoom: 21 });
@@ -201,7 +219,7 @@ function initMap() {
   for (const cfg of OVERLAY_LAYERS) {
     const l = makeLayer(cfg);
     overlays[cfg.name] = l;
-    if (overlayPrefs[cfg.id]) l.addTo(map);
+    if (overlayPrefs[cfg.id]) { l.addTo(map); if (cfg.hybrid) showHybridCtl(l, true); }
   }
   overlays['Reviere'] = layers.reviere;
   overlays['Einrichtungen'] = layers.einr;
@@ -217,6 +235,7 @@ function initMap() {
     prefs.overlays = prefs.overlays || {};
     prefs.overlays[e.layer.cfgId] = e.type === 'overlayadd';
     savePrefs();
+    if (e.layer.options && e.layer.options.cfg && e.layer.options.cfg.hybrid) showHybridCtl(e.layer, e.type === 'overlayadd');
     if (e.type === 'overlayadd' && e.layer.options && e.layer.options.minZoom > map.getZoom()) {
       toast(`Diese Ebene erscheint erst ab Zoomstufe ${e.layer.options.minZoom} (jetzt ${map.getZoom()}).`);
     }

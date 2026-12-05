@@ -199,7 +199,7 @@ test('Paketplan: Zählung = erzeugte URLs, Begrenzung auf NRW', () => {
   assert.ok(r.x1 >= r.x0 && r.y1 >= r.y0);
 });
 
-import { DOP_LAENDER, BASE_LAYERS } from '../js/config.js';
+import { DOP_LAENDER, BASE_LAYERS, OVERLAY_LAYERS } from '../js/config.js';
 
 test('WMS-URL: vorhandene Parameter und Version 1.1.1 (SRS statt CRS)', () => {
   const rp = DOP_LAENDER.find(c => c.id === 'dop_rp');
@@ -238,6 +238,16 @@ test('Landesraster: jede Landeshauptstadt liegt in ihrem Land', () => {
   // Gegenprobe: München liegt nicht in NRW, Düsseldorf nicht in Bayern
   assert.equal(tileInLand('nw', 15, lng2x(11.58, 15, 512), lat2y(48.14, 15, 512), 512), false);
   assert.equal(tileInLand('by', 15, lng2x(6.78, 15, 512), lat2y(51.23, 15, 512), 512), false);
+});
+
+test('Hybrid: NRW-Overlay nur in NRW, Topo-Overlay nutzt dieselben Kacheln wie die Grundkarte', () => {
+  const ov = OVERLAY_LAYERS.find(c => c.id === 'dop_overlay_nrw');
+  assert.ok(!ov.layers.includes('hausnummern'));
+  const u = tileUrl(ov, 17, 68000, 43500);
+  assert.ok(u.includes('TRANSPARENT=TRUE') && u.includes('nw_dop_overlay_ortsstrassen_beschriftung'), u);
+  assert.equal(planPackage([[48.13, 11.57], [48.14, 11.58]], [{ cfg: ov, minZoom: 15, maxZoom: 15 }]).total, 0);
+  const topo = OVERLAY_LAYERS.find(c => c.id === 'hybrid_topo');
+  assert.equal(tileUrl(topo, 15, 1, 2), tileUrl(BASE_LAYERS.find(c => c.id === 'basemap'), 15, 1, 2));
 });
 
 console.log(`\n${n} Tests bestanden`);

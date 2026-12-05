@@ -67,6 +67,13 @@ body {
   max-width: calc(100vw - 120px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #statusbar[hidden] { display: none; }
+#hybrid-ctl {
+  position: fixed; right: 10px; top: calc(var(--safe-top) + 64px); z-index: 900;
+  display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px;
+  background: rgba(255,255,255,.92); box-shadow: 0 1px 5px rgba(0,0,0,.35); font-size: 13px; font-weight: 600;
+}
+#hybrid-ctl[hidden] { display: none; }
+#hybrid-ctl input { width: 110px; }
 #statusbar { cursor: pointer; }
 #statusbar .warn { color: #ffb74d; }
 

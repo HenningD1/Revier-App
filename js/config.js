@@ -3,7 +3,7 @@
 
 import { LAND_BOUNDS } from './laender.js';
 
-export const APP_VERSION = '0.9.0';
+export const APP_VERSION = '0.9.1';
 
 // OneDrive: Anwendungs-ID (Client-ID) der eigenen App-Registrierung. Leer = in der App unter
 // „Mehr → OneDrive-Abgleich → Einrichtung“ eintragen (wird dann pro Gerät gespeichert).
@@ -104,6 +104,39 @@ export const BASE_LAYERS = [
 // Fachliche Overlays aus amtlichen Diensten (mehrere gleichzeitig möglich)
 // ---------------------------------------------------------------------------
 export const OVERLAY_LAYERS = [
+  {
+    // Hybrid überall: die Topokarte halb durchsichtig über dem Luftbild (Straßennamen, Hausnummern ab Zoom 17).
+    // Gleiche Kachel-URL wie die Grundkarte -> Offline-Pakete der Topokarte gelten hier mit.
+    id: 'hybrid_topo',
+    name: 'Hybrid: Topokarte durchscheinend (ganz D)',
+    type: 'xyz',
+    url: 'https://sgx.geodatenzentrum.de/wmts_basemapde/tile/1.0.0/de_basemapde_web_raster_farbe/default/GLOBAL_WEBMERCATOR/{z}/{y}/{x}.png',
+    maxNativeZoom: 18,
+    hybrid: true,          // Deckkraft per Schieberegler (#hybrid-ctl)
+    attribution: '© <a href="https://basemap.de" target="_blank">GeoBasis-DE / BKG</a> (CC BY 4.0)'
+  },
+  {
+    // Amtliches Luftbild-Overlay NRW: Straßen, Straßennamen, Orts- und Flurnamen, für Luftbilder gestaltet.
+    // Die Hausnummern-Ebene des Dienstes gibt es nicht in EPSG:3857, darum fehlt sie hier.
+    id: 'dop_overlay_nrw',
+    name: 'Hybrid: Straßen & Namen NRW (amtlich)',
+    type: 'wms',
+    url: 'https://www.wms.nrw.de/geobasis/wms_nw_dop_overlay',
+    layers: ['unbefahrbare_wege', 'strassen_bau', 'ortsstrassen', 'kreisstrassen', 'landstrassen', 'bundesstrassen',
+      'autobahn', 'faehren', 'Bahnhoefe', 'Stadt-Bahn-Haltestellen', 'ortsstrassen_beschriftung',
+      'kreisstrassen_beschriftung', 'landstrassen_beschriftung', 'bundesstrassen_beschriftung_1',
+      'bundesstrassen_beschriftung_2', 'autobahn_beschriftung_1', 'autobahn_beschriftung_2',
+      'bab_anschlussstellen', 'geonamen', 'gem_namen', 'krs_namen'].map(n => 'nw_dop_overlay_' + n).join(','),
+    format: 'image/png',
+    transparent: true,
+    tileSize: 512,
+    maxNativeZoom: 20,
+    land: 'nw',
+    bounds: NRW_BOUNDS,
+    estBytes: 15000,
+    offline: { minZoom: 13, maxZoom: 18 },
+    attribution: 'Straßen/Namen: Geobasis NRW (dl-de/zero-2-0)'
+  },
   {
     id: 'alkis_nrw',
     name: 'Flurstücke NRW (ab Zoom 16)',

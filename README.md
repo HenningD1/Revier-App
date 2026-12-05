@@ -9,7 +9,7 @@ Adresse: **https://henningd1.github.io/Revier-App/**
 
 | Bereich | Funktionen |
 |---|---|
-| Karten | Topo Deutschland (basemap.de, BKG), OpenStreetMap, OpenTopoMap (Höhenlinien), Luftbild NRW (DOP), Luftbild Deutschland (Dienste aller 16 Länder), Flurstücke NRW (ALKIS, ab Zoom 16) |
+| Karten | Topo Deutschland (basemap.de, BKG), OpenStreetMap, OpenTopoMap (Höhenlinien), Luftbild NRW (DOP), Luftbild Deutschland (Dienste aller 16 Länder), Hybrid-Overlays (Topokarte durchscheinend für ganz D mit Deckkraft-Regler; amtliches Straßen-/Namen-Overlay NRW), Flurstücke NRW (ALKIS, ab Zoom 16) |
 | Reviere | Grenze per Antippen zeichnen oder mit „GPS-Punkt“ ablaufen, Eckpunkte verschieben, einfügen und löschen, Fläche in ha |
 | Einrichtungen | Hochsitz, Kanzel, Drückjagdbock, Bodensitz, Kirrung, Salzlecke, Suhle, Fütterung, Wildacker, Wildkamera, Falle, Parkplatz – jeweils mit eigenem Symbol, optional mit Blickrichtung (auch per Kompass); Route dorthin |
 | Ereignisse | Sichtung, Abschuss, Fehlschuss/Nachsuche, Fallwild, Wildunfall, Wildschaden, Fährte. Mit Wildart (Tiersymbol), Anzahl, Geschlecht, Altersklasse, Gewicht, Zeit und Einrichtung |
